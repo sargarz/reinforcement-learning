@@ -1,4 +1,4 @@
-Running the gridworld shows a pop up window, where the cat tries to catch the mouse in rage 
+Running the gridworld shows a pop up window, where the cat tries to catch the mouse with a range of 50 steps
 
 ## Grid
 3x3 grid because:
@@ -18,4 +18,4 @@ A x S < 600 rule (4 x 81 = 324)
 - Hardcoding the mouse's movement maintains the fixed probabilities, needed specifically for the Dynamic Programming part
 
 ## Important for WG2
-Dynamic Programming requires a function to compute the transition probabilities $p(s',r|s,a)$ because these algorithms need perfect knowledge of the environment's dynamics. Since the mouse currently moves stochastically, we must either simplify it to be deterministic or add a function that explicitly calculates the mathematical probabilities for every possible next state.
+Dynamic Programming requires a function to compute the transition probabilities $p(s',r|s,a)$ because these algorithms need perfect knowledge of the environment's dynamics. Since the mouse currently moves stochastically, we must either simplify it to be deterministic or add a function that explicitly calculates the mathematical probabilities for every possible next state. Probably a simple transition where the mouse always moves to a specific spot is the easiest.
