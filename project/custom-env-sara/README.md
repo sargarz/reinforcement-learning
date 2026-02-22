@@ -14,7 +14,6 @@ A x S < 600 rule (4 x 81 = 324)
 ## Use automated mouse movements, instead of same agent behaviour as the cat:
 - The required algorithms (DP, MC, TD) are designed for one learner and cannot handle a second learning agent
 - Automating the mouse ensures the environment's rules stay fixed, allowing the cat to actually converge on a solution.
-- If the mouse were an agent, the algorithm would have to pick from 16 joint actions, breaking the size constraints
 - Hardcoding the mouse's movement maintains the fixed probabilities, needed specifically for the Dynamic Programming part
 
 ## Important for WG2
