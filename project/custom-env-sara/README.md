@@ -18,3 +18,9 @@ A x S < 600 rule (4 x 81 = 324)
 
 ## Important for WG2
 Dynamic Programming requires a function to compute the transition probabilities $p(s',r|s,a)$ because these algorithms need perfect knowledge of the environment's dynamics. Since the mouse currently moves stochastically, we must either simplify it to be deterministic or add a function that explicitly calculates the mathematical probabilities for every possible next state. Probably a simple transition where the mouse always moves to a specific spot is the easiest.
+
+## To-do list from WG3
+- Change the grid to 4 x 4.
+- Add 4 walls into the grid.
+- Make a deterministic mouse path.
+- Make a cat agent.
