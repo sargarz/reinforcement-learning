@@ -20,7 +20,27 @@ _Small note_: DP algorithms in WG2 do not interact with the step function, they 
 * **Terminal States:** if a state is already terminal, `env.P` says you stay in that exact state with a `0.0` reward. This prevents infinite reward loops when you code Value Iteration.
 
 ## WG2
-### To do in `dp.py`
-* Policy Iteration (2 parts)
+### Policy Iteration Components
+These helper functions implement the two main steps required for Policy Iteration in WG2.
+
+### Bellman_expectation: 
+Calculates the value of a state $s$ by looking one step ahead. It applies the Bellman Expectation Equation by summing over actions and transitions defined in env.P.
+
+### Formula: 
+$$v_{\pi}(s) = \sum_{a} \pi(a|s) \sum_{s', r} p(s', r | s, a) [r + \gamma v_{\pi}(s')]$$
+
+### Policy_evaluation: 
+Iteratively updates the Value Function $V$ for the current policy until it converges.
+
+#### Convergence: 
+The loop breaks when the maximum change $\Delta$ in value across all states is smaller than theta.$\newline$
+Output: Returns the array V representing state values.$\newline$
+
+### Policy_improvement: 
+Updates the policy to be greedy while using $V$. $\newline$
+It calculates Q-values for every action in every state and picks the argmax. $\newline$
+Output: Returns a deterministic policy matrix (one-hot encoded) where policy[s, best_action] = 1.0.
+
+### Still to do in `dp.py`
 * Value Iteration
 * Experimenting and plotting
