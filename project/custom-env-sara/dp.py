@@ -46,3 +46,29 @@ def policy_improvement(env, V, discount=1.0):
         best_action = np.argmax(q_values)
         policy[s, best_action] = 1.0   
     return policy
+
+def bellman_eq(env, val, discount=1.0):
+    """
+
+    :param env:
+    :param val:
+    :param discount:
+    :return:
+    """
+
+
+
+def value_iteration(env, threshold):
+    """
+    takes in a state and a threshold, then returns a deterministic policy
+    :param env: given by gym environment
+    :param threshold: small number to determine accuracy of estimation
+    :return: policy pi such that
+    """
+    V = np.zeros(env.observation_space.n)
+
+    delta = 0
+    while delta > threshold:
+        delta = 0
+        for s in range(env.observation_space.n):
+            v = V[s]
