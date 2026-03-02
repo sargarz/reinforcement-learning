@@ -46,3 +46,32 @@ def policy_improvement(env, V, discount=1.0):
         best_action = np.argmax(q_values)
         policy[s, best_action] = 1.0   
     return policy
+
+def value_iteration(S, A, P, R, thèta, D=0.99):
+    """
+    S: set of states (observation space)
+    A: set of actions (action space)
+    P: transition function (self.P)
+    R: reward function (self.P)
+    D: discount function
+    thèta: thèta treshold (treshold to check desired convergence)
+    """
+    V = {s: 0 for s in S}
+
+    while True:
+        delta = 0
+        for s in S:
+            v = V[s]
+            #Bellman optimality equation
+            V[s] = max(sum(P[s_next][a][0] * (R[s_next][a][2] + D * V[s_next]) for s_next in S) for a in A)
+            delta = max(delta, abs(v - V[s]))
+
+        if delta < thèta:
+            break
+
+    policy = {}
+    for s in S:
+        policy[s] = max(A, key=lambda a: sum(P[s_next][a][0] * (R[s_next][a][2] + D * V[s_next]) for s_next in S))
+
+    return policy, V
+
