@@ -44,3 +44,12 @@ Output: Returns a deterministic policy matrix (one-hot encoded) where policy[s, 
 ### Still to do in `dp.py`
 * Value Iteration
 * Experimenting and plotting
+
+
+
+### changes made
+
+* added policy_iteration: i tied the evaluation and improvement functions into one loop to meet the full project requirements
+* fixed value_iteration: i rewrote this to use the gym.env object and Bellman optimality equation. it now correctly reads transition probabilities from env.P
+* standardized Outputs: both algorithms now return numpy arrays for state values and policies to work with the pygame loop and notebook plots
+* improved termination: added logic to set future value to zero for terminal states, ensuring the cat finds the mouse correctly
