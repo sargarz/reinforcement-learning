@@ -4,7 +4,7 @@ from gymnasium import spaces
 import pygame
 import numpy as np
 from gymnasium.envs.registration import register
-from dp import policy_evaluation, policy_improvement, bellman_expectation
+from dp import policy_evaluation, policy_improvement, bellman_expectation, value_iteration
 
 # Define the 4 possible moves for agent
 class Actions(Enum):
@@ -282,14 +282,8 @@ if __name__ == "__main__":
     # Reset to initialize the window and draw the grid
     obs, info = env.reset()
     
-    # Create a Uniform Random Policy (probability 0.25 for all 4 possible actions)
-    policy = np.ones((env.observation_space.n, env.action_space.n)) / env.action_space.n
-   
-    # Use env.unwrapped to access the custom .P attribute required for DP
-    V = policy_evaluation(env.unwrapped, policy, discount=0.99)
-
-    # Improve/update the policy using V
-    policy = policy_improvement(env.unwrapped, V, discount=0.99)
+    # Solve the environment using Value Iteration to get the optimal policy and values
+    policy, V = value_iteration(env.unwrapped, discount=0.99)
     
     done = False
     while not done:
