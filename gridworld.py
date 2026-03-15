@@ -1,4 +1,6 @@
 from enum import Enum
+from pathlib import Path
+import time
 import gymnasium as gym
 from gymnasium import spaces
 import pygame
@@ -21,6 +23,9 @@ class GridWorldEnv(gym.Env):
         self.size = size  
         self.window_size = 512 
         self.max_steps = max_steps
+        self.sprite_surfaces = {}
+        self._scaled_sprites = {}
+        self._sprite_tile_size = None
 
         # The mouse's hardcoded path from bottom-left to top-right
         self.mouse_path = [
@@ -50,6 +55,43 @@ class GridWorldEnv(gym.Env):
         self.walls = set()
         self._setup_fixed_walls() # Put the fences in the grid
         self._build_P() # Pre-calculate all transition probabilities for DP algorithms
+
+    def _get_sprite_paths(self):
+        # Path for the sprites (cat,mouse,cheese)
+        return {
+            "cat": Path("sprites/cat.png"),
+            "mouse": Path("sprites/mouse.png"),
+            "cheese": Path("sprites/cheese.png"),
+        }
+
+    def _ensure_sprites_loaded(self):
+        if self.sprite_surfaces:
+            return
+
+        base_dir = Path(__file__).resolve().parent
+        for name, sprite_path in self._get_sprite_paths().items():
+            sprite_path = Path(sprite_path)
+            if not sprite_path.is_absolute():
+                sprite_path = (base_dir / sprite_path).resolve()
+            if not sprite_path.is_file():
+                continue
+            self.sprite_surfaces[name] = pygame.image.load(str(sprite_path))
+
+    def _get_scaled_sprite(self, sprite_name, tile_size):
+        if sprite_name not in self.sprite_surfaces:
+            return None
+
+        if self._sprite_tile_size != tile_size:
+            self._scaled_sprites.clear()
+            self._sprite_tile_size = tile_size
+
+        if sprite_name not in self._scaled_sprites:
+            self._scaled_sprites[sprite_name] = pygame.transform.smoothscale(
+                self.sprite_surfaces[sprite_name],
+                (tile_size, tile_size),
+            )
+
+        return self._scaled_sprites[sprite_name]
 
     def _setup_fixed_walls(self):
         # Coordinates of where we want the red walls to be
@@ -109,10 +151,12 @@ class GridWorldEnv(gym.Env):
 
     def _get_info(self):
         # Extra info we might want to track, like distance
+        elapsed_seconds = time.perf_counter() - self.episode_start_time
         return {
             "distance": np.linalg.norm(
                 self._cat_location - self._mouse_location, ord=1
-            )
+            ),
+            "elapsed_seconds": elapsed_seconds,
         }
 
     def _is_valid_move(self, current_pos, direction):
@@ -129,6 +173,7 @@ class GridWorldEnv(gym.Env):
         super().reset(seed=seed)
         
         self.current_step = 0 # Reset time counter
+        self.episode_start_time = time.perf_counter()
 
         self.mouse_step_index = 0
         self._mouse_location = self.mouse_path[self.mouse_step_index]
@@ -198,42 +243,68 @@ class GridWorldEnv(gym.Env):
             pygame.init()
             pygame.display.init()
             self.window = pygame.display.set_mode((self.window_size, self.window_size))
+        elif not pygame.get_init():
+            pygame.init()
         if self.clock is None and self.render_mode == "human":
             self.clock = pygame.time.Clock()
+
+        self._ensure_sprites_loaded()
 
         canvas = pygame.Surface((self.window_size, self.window_size))
         canvas.fill((255, 255, 255))
         pix_square_size = self.window_size / self.size
+        tile_size = int(pix_square_size)
 
         # Draw the cheese 
         if self.mouse_step_index < len(self.mouse_path) - 1:
-            pygame.draw.polygon(
-                canvas,
-                (255, 215, 0), 
-                [
-                    (self.cheese_location[0] * pix_square_size + pix_square_size * 0.2, self.cheese_location[1] * pix_square_size + pix_square_size * 0.8),
-                    (self.cheese_location[0] * pix_square_size + pix_square_size * 0.5, self.cheese_location[1] * pix_square_size + pix_square_size * 0.2),
-                    (self.cheese_location[0] * pix_square_size + pix_square_size * 0.8, self.cheese_location[1] * pix_square_size + pix_square_size * 0.8),
-                ]
-            )
+            cheese_sprite = self._get_scaled_sprite("cheese", tile_size)
+            if cheese_sprite is not None:
+                canvas.blit(
+                    cheese_sprite,
+                    (int(self.cheese_location[0] * pix_square_size), int(self.cheese_location[1] * pix_square_size)),
+                )
+            else:
+                pygame.draw.polygon(
+                    canvas,
+                    (255, 215, 0), 
+                    [
+                        (self.cheese_location[0] * pix_square_size + pix_square_size * 0.2, self.cheese_location[1] * pix_square_size + pix_square_size * 0.8),
+                        (self.cheese_location[0] * pix_square_size + pix_square_size * 0.5, self.cheese_location[1] * pix_square_size + pix_square_size * 0.2),
+                        (self.cheese_location[0] * pix_square_size + pix_square_size * 0.8, self.cheese_location[1] * pix_square_size + pix_square_size * 0.8),
+                    ]
+                )
 
         # Draw the tiny mouse (gray square)
-        pygame.draw.rect(
-            canvas,
-            (128, 128, 128),
-            pygame.Rect(
-                pix_square_size * (self._mouse_location + 0.4),
-                (pix_square_size * 0.2, pix_square_size * 0.2),
-            ),
-        )
+        mouse_sprite = self._get_scaled_sprite("mouse", tile_size)
+        if mouse_sprite is not None:
+            canvas.blit(
+                mouse_sprite,
+                (int(self._mouse_location[0] * pix_square_size), int(self._mouse_location[1] * pix_square_size)),
+            )
+        else:
+            pygame.draw.rect(
+                canvas,
+                (128, 128, 128),
+                pygame.Rect(
+                    pix_square_size * (self._mouse_location + 0.4),
+                    (pix_square_size * 0.2, pix_square_size * 0.2),
+                ),
+            )
         
         # Draw the cat (orange circle)
-        pygame.draw.circle(
-            canvas,
-            (255, 165, 0),
-            (self._cat_location + 0.5) * pix_square_size,
-            pix_square_size / 3,
-        )
+        cat_sprite = self._get_scaled_sprite("cat", tile_size)
+        if cat_sprite is not None:
+            canvas.blit(
+                cat_sprite,
+                (int(self._cat_location[0] * pix_square_size), int(self._cat_location[1] * pix_square_size)),
+            )
+        else:
+            pygame.draw.circle(
+                canvas,
+                (255, 165, 0),
+                (self._cat_location + 0.5) * pix_square_size,
+                pix_square_size / 3,
+            )
 
         # Draw the faint gray grid lines
         for x in range(self.size + 1):
@@ -292,7 +363,7 @@ if __name__ == "__main__":
         obs, reward, terminated, truncated, info = env.step(action)
         
         if terminated:
-            print("The Cat caught the Mouse!")
+            print(f"The Cat caught the Mouse in {info['elapsed_seconds']:.2f} seconds!")
             done = True
         elif truncated:
             print("Time's up! The Mouse escaped!")
