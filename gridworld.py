@@ -7,6 +7,8 @@ import pygame
 import numpy as np
 from gymnasium.envs.registration import register
 from dp import policy_evaluation, policy_improvement, bellman_expectation, value_iteration
+from mc import mc_control_epsilon_greedy
+from benchmark import run_dp_mc_benchmark
 
 # Define the 4 possible moves for agent
 class Actions(Enum):
@@ -347,28 +349,63 @@ register(
 )
 
 if __name__ == "__main__":
-    # Standard test run: uses 50 steps to verify both the catching (termination) and time-limit (truncated) logic.
-    env = gym.make('CatAndMouse-v0', render_mode="human", size=4, max_steps=50)
-    
-    # Reset to initialize the window and draw the grid
-    obs, info = env.reset()
-    
-    # Solve the environment using Value Iteration to get the optimal policy and values
-    policy, V = value_iteration(env.unwrapped, discount=0.99)
-    
-    done = False
-    while not done:
-        # Choose action based on the policy distribution
-        action = np.random.choice(env.action_space.n, p=policy[obs])
-        obs, reward, terminated, truncated, info = env.step(action)
-        
-        if terminated:
-            print(f"The Cat caught the Mouse in {info['elapsed_seconds']:.2f} seconds!")
-            done = True
-        elif truncated:
-            print("Time's up! The Mouse escaped!")
-            done = True
-            
-        pygame.time.wait(100) 
+    # Set benchmark_mode to True or False!
+    benchmark_mode = True
+    # Number of episodes to compare DP and MC policies in benchmark mode
+    num_compare_runs = 1000
 
-    env.close()
+    # Choose between MC and DP control
+    control_policy = "mc"  # mc or dp
+
+    # Train with MC control on a non-rendered env for speed.
+    train_env = gym.make('CatAndMouse-v0', render_mode=None, size=4, max_steps=50)
+    Q, greedy_policy = mc_control_epsilon_greedy(
+        train_env,
+        num_episodes=5000,
+        epsilon=0.2,
+        epsilon_decay=0.999,
+        min_epsilon=0.05,
+        discount_factor=0.99,
+        max_steps=50,
+        seed=0,
+    )
+    train_env.close()
+
+    # Build a DP policy from the known model for comparison/use.
+    dp_env = gym.make('CatAndMouse-v0', render_mode=None, size=4, max_steps=50)
+    dp_policy, _ = value_iteration(dp_env.unwrapped, discount=0.99)
+    dp_env.close()
+
+    if benchmark_mode == True:
+        run_dp_mc_benchmark(
+            env_id='CatAndMouse-v0',
+            dp_policy=dp_policy,
+            mc_policy_fn=greedy_policy,
+            num_runs=num_compare_runs,
+            size=4,
+            max_steps=50)
+        
+    # Normal mode with GUI :)
+    else:
+        # Visual test run using either MC or DP action selection.
+        env = gym.make('CatAndMouse-v0', render_mode="human", size=4, max_steps=50)
+        obs, info = env.reset()
+
+        done = False
+        while not done:
+            mc_action = greedy_policy(obs)
+            dp_action = int(np.argmax(dp_policy[obs]))
+            action = mc_action if control_policy == "mc" else dp_action
+
+            obs, reward, terminated, truncated, info = env.step(action)
+            
+            if terminated:
+                print(f"The Cat caught the Mouse in {info['elapsed_seconds']:.2f} seconds!")
+                done = True
+            elif truncated:
+                print("Time's up! The Mouse escaped!")
+                done = True
+                
+            pygame.time.wait(100) 
+
+        env.close()

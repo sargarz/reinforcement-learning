@@ -45,11 +45,42 @@ Output: Returns a deterministic policy matrix (one-hot encoded) where policy[s, 
 * Value Iteration
 * Experimenting and plotting
 
-
-
 ### changes made
 
 * added policy_iteration: i tied the evaluation and improvement functions into one loop to meet the full project requirements
 * fixed value_iteration: i rewrote this to use the gym.env object and Bellman optimality equation. it now correctly reads transition probabilities from env.P
 * standardized Outputs: both algorithms now return numpy arrays for state values and policies to work with the pygame loop and notebook plots
 * improved termination: added logic to set future value to zero for terminal states, ensuring the cat finds the mouse correctly
+
+## WG3
+### Monte Carlo algorithms
+This workgroup implements Monte Carlo without exploring starts in `mc.py`.
+
+### Part 1: Prediction (First-Visit MC)
+`first_visit_mc_prediction_action_values(...)` estimates action values $Q(s,a)$ from sampled episodes under a fixed policy.
+
+How it works:
+* Generates full episodes with `env.reset()` and repeated `env.step(action)`
+* Computes returns by walking backward through each episode
+* Uses first-visit updates only (each `(state, action)` is updated once per episode)
+* Updates using an incremental mean (no need to store full returns lists)
+
+### Part 2: Control (On-policy $\epsilon$-greedy)
+`mc_control_epsilon_greedy(...)` learns a policy while exploring.
+
+How it works:
+* Chooses random action with probability $\epsilon$, greedy action otherwise
+* Updates $Q(s,a)$ using first-visit Monte Carlo returns
+* Optionally decays $\epsilon$ over time for less exploration later
+* Returns both learned `Q` and a `greedy_policy(state)` function
+
+### Benchmark mode
+Benchmarking logic is moved to `benchmark.py` via `run_dp_mc_benchmark(...)`.
+
+In `gridworld.py`:
+* `benchmark = True` runs repeated DP vs MC comparisons (average reward, steps, success rate)
+* `benchmark = False` runs one normal visual simulation
+* `control_policy = "mc"` or `"dp"` selects which learned policy controls the cat in visual mode
+
+### Still to do in `dp.py`
+* Experimenting and plotting!
