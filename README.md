@@ -84,3 +84,14 @@ In `gridworld.py`:
 
 ### Still to do in `dp.py`
 * Experimenting and plotting!
+
+## WG4
+
+* Added a check ensuring the cat spawns at least 3 tiles away from the mouse
+* Also added tracking of amount of steps cat took to find the mouse within the `info` dictionary
+* Added SARSA Prediction and SARSA Control in `td.py`
+* Bonus: Added $\epsilon$-decay logic. the agent explores heavily at the start and becomes progressively "greedier" as it learns, improving stability.
+* updated the `__main__` block in `gridworld.py` to allow instant toggling between DP, **MC**, and SARSA for visual testing.
+
+---
+**TO DO:** Implementing Q-Learning to finalize Workgroup 4 and plotting+parameters.

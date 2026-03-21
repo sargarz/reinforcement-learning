@@ -9,6 +9,8 @@ from gymnasium.envs.registration import register
 from dp import policy_evaluation, policy_improvement, bellman_expectation, value_iteration
 from mc import mc_control_epsilon_greedy
 from benchmark import run_dp_mc_benchmark
+from td import sarsa_prediction
+from td import sarsa_control_epsilon_greedy
 
 # Define the 4 possible moves for agent
 class Actions(Enum):
@@ -152,12 +154,13 @@ class GridWorldEnv(gym.Env):
         return cat_1d * len(self.mouse_path) + self.mouse_step_index
 
     def _get_info(self):
-        # Extra info we might want to track, like distance
+        # Extra info we might want to track, like distance, steps, and time
         elapsed_seconds = time.perf_counter() - self.episode_start_time
         return {
             "distance": np.linalg.norm(
                 self._cat_location - self._mouse_location, ord=1
             ),
+            "steps": self.current_step,
             "elapsed_seconds": elapsed_seconds,
         }
 
@@ -181,11 +184,17 @@ class GridWorldEnv(gym.Env):
         self._mouse_location = self.mouse_path[self.mouse_step_index]
 
         # Randomize cat starting position (exploring starts for monte carlo)
-        # But don't let the cat spawn right on the mouse's path
         while True:
             self._cat_location = self.np_random.integers(0, self.size, size=2, dtype=int)
+            
+            # 1. Check if it spawned on the path
             spawned_on_path = any(np.array_equal(self._cat_location, path_step) for path_step in self.mouse_path)
-            if not spawned_on_path:
+            
+            # 2. Check the distance from the mouse's starting spot
+            dist = np.linalg.norm(self._cat_location - self._mouse_location, ord=1)
+            
+            # Only break the loop if it's NOT on the path AND is at least 3 blocks away
+            if not spawned_on_path and dist >= 3:
                 break
 
         observation = self._get_obs()
@@ -350,18 +359,31 @@ register(
 
 if __name__ == "__main__":
     # Set benchmark_mode to True or False!
-    benchmark_mode = True
+    benchmark_mode = False
     # Number of episodes to compare DP and MC policies in benchmark mode
     num_compare_runs = 1000
 
-    # Choose between MC and DP control
-    control_policy = "mc"  # mc or dp
+    # Choose between MC, DP, or SARSA control
+    control_policy = "sarsa"  # mc, dp, or sarsa
 
-    # Train with MC control on a non-rendered env for speed.
+    # Train with MC and SARSA control on a non-rendered env for speed.
     train_env = gym.make('CatAndMouse-v0', render_mode=None, size=4, max_steps=50)
-    Q, greedy_policy = mc_control_epsilon_greedy(
+    
+    Q_mc, greedy_policy = mc_control_epsilon_greedy(
         train_env,
         num_episodes=5000,
+        epsilon=0.2,
+        epsilon_decay=0.999,
+        min_epsilon=0.05,
+        discount_factor=0.99,
+        max_steps=50,
+        seed=0,
+    )
+    
+    Q_sarsa, sarsa_greedy_policy = sarsa_control_epsilon_greedy(
+        train_env,
+        num_episodes=5000,
+        alpha=0.1,
         epsilon=0.2,
         epsilon_decay=0.999,
         min_epsilon=0.05,
@@ -387,7 +409,7 @@ if __name__ == "__main__":
         
     # Normal mode with GUI :)
     else:
-        # Visual test run using either MC or DP action selection.
+        # Visual test run using either MC, DP, or SARSA action selection.
         env = gym.make('CatAndMouse-v0', render_mode="human", size=4, max_steps=50)
         obs, info = env.reset()
 
@@ -395,15 +417,22 @@ if __name__ == "__main__":
         while not done:
             mc_action = greedy_policy(obs)
             dp_action = int(np.argmax(dp_policy[obs]))
-            action = mc_action if control_policy == "mc" else dp_action
+            sarsa_action = sarsa_greedy_policy(obs)
+
+            if control_policy == "mc":
+                action = mc_action
+            elif control_policy == "dp":
+                action = dp_action
+            else:
+                action = sarsa_action
 
             obs, reward, terminated, truncated, info = env.step(action)
             
             if terminated:
-                print(f"The Cat caught the Mouse in {info['elapsed_seconds']:.2f} seconds!")
+                print(f"The Cat caught the Mouse in {info['steps']} steps and {info['elapsed_seconds']:.2f} seconds!")
                 done = True
             elif truncated:
-                print("Time's up! The Mouse escaped!")
+                print(f"Time's up! The Mouse escaped after {info['steps']} steps and {info['elapsed_seconds']:.2f} seconds!")
                 done = True
                 
             pygame.time.wait(100) 
