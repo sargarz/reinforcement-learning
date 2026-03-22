@@ -41,9 +41,6 @@ Updates the policy to be greedy while using $V$. $\newline$
 It calculates Q-values for every action in every state and picks the argmax. $\newline$
 Output: Returns a deterministic policy matrix (one-hot encoded) where policy[s, best_action] = 1.0.
 
-### Still to do in `dp.py`
-* Value Iteration
-* Experimenting and plotting
 
 ### changes made
 
@@ -52,6 +49,16 @@ Output: Returns a deterministic policy matrix (one-hot encoded) where policy[s, 
 * standardized Outputs: both algorithms now return numpy arrays for state values and policies to work with the pygame loop and notebook plots
 * improved termination: added logic to set future value to zero for terminal states, ensuring the cat finds the mouse correctly
 
+### visualization (max)
+
+* 2 functions in the benchmark file added --- the `make_value_board()` and `make_reward_prog()` functions
+* the board is an ascii representation of the policy displaying the selected direction per space given a mouse location
+* the rewards display both the sum reward and the reward per step - and you can input a number of seeds to test in different circumstances
+* Started to make the jupyter notebook work --- initialized an environment and some basic code in order to visualize the work from weak 2
+
+Please note that the given functions very easily show the same basic information for the following weeks. 
+
+Also please note that when coding in the notebook there is an odd way of rendering the environment where it is wrapped in 2 layers. For this reason the environment is called as `env.env.env`. 
 ## WG3
 ### Monte Carlo algorithms
 This workgroup implements Monte Carlo without exploring starts in `mc.py`.
