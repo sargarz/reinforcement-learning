@@ -8,7 +8,7 @@ import numpy as np
 from gymnasium.envs.registration import register
 from dp import policy_evaluation, policy_improvement, bellman_expectation, value_iteration
 from mc import mc_control_epsilon_greedy
-from benchmark import run_dp_mc_benchmark
+from benchmark import run_dp_mc_benchmark, make_value_board, make_reward_prog
 from td import sarsa_prediction
 from td import sarsa_control_epsilon_greedy
 
@@ -364,7 +364,7 @@ if __name__ == "__main__":
     num_compare_runs = 1000
 
     # Choose between MC, DP, or SARSA control
-    control_policy = "sarsa"  # mc, dp, or sarsa
+    control_policy = "dp"  # mc, dp, or sarsa
 
     # Train with MC and SARSA control on a non-rendered env for speed.
     train_env = gym.make('CatAndMouse-v0', render_mode=None, size=4, max_steps=50)
@@ -412,7 +412,14 @@ if __name__ == "__main__":
         # Visual test run using either MC, DP, or SARSA action selection.
         env = gym.make('CatAndMouse-v0', render_mode="human", size=4, max_steps=50)
         obs, info = env.reset()
+        for i in range(0, 6):
+            print(make_value_board(dp_policy, i))
 
+        reward_dp_sum, reward_dp = make_reward_prog(dp_policy, env_id='CatAndMouse-v0', seeds=[42,42,44,45])
+
+        for i in range(4):
+            print(f"Now checking seed #{i+1}")
+            print(f"Sum Reward: {reward_dp_sum[i]}\nReward per: {reward_dp[i]}")
         done = False
         while not done:
             mc_action = greedy_policy(obs)
@@ -427,7 +434,6 @@ if __name__ == "__main__":
                 action = sarsa_action
 
             obs, reward, terminated, truncated, info = env.step(action)
-            
             if terminated:
                 print(f"The Cat caught the Mouse in {info['steps']} steps and {info['elapsed_seconds']:.2f} seconds!")
                 done = True
