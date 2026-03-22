@@ -52,6 +52,15 @@ Output: Returns a deterministic policy matrix (one-hot encoded) where policy[s, 
 * standardized Outputs: both algorithms now return numpy arrays for state values and policies to work with the pygame loop and notebook plots
 * improved termination: added logic to set future value to zero for terminal states, ensuring the cat finds the mouse correctly
 
+### visualization (max)
+
+* 2 functions in the benchmark file added --- the `make_value_board()` and `make_reward_prog()` functions
+* the board is an ascii representation of the policy displaying the selected direction per space given a mouse location
+* the rewards display both the sum reward and the reward per step - and you can input a number of seeds to test in different circumstances
+* Started to make the jupyter notebook work --- initialized an environment and some basic code in order to visualize the work from weak 2
+
+Please note that the given functions very easily show the same basic information for the following weeks. 
+
 ## WG3
 ### Monte Carlo algorithms
 This workgroup implements Monte Carlo without exploring starts in `mc.py`.
