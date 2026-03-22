@@ -41,6 +41,9 @@ Updates the policy to be greedy while using $V$. $\newline$
 It calculates Q-values for every action in every state and picks the argmax. $\newline$
 Output: Returns a deterministic policy matrix (one-hot encoded) where policy[s, best_action] = 1.0.
 
+### Still to do in `dp.py`
+* Value Iteration
+* Experimenting and plotting
 
 ### changes made
 
@@ -58,7 +61,6 @@ Output: Returns a deterministic policy matrix (one-hot encoded) where policy[s, 
 
 Please note that the given functions very easily show the same basic information for the following weeks. 
 
-Also please note that when coding in the notebook there is an odd way of rendering the environment where it is wrapped in 2 layers. For this reason the environment is called as `env.env.env`. 
 ## WG3
 ### Monte Carlo algorithms
 This workgroup implements Monte Carlo without exploring starts in `mc.py`.
