@@ -11,6 +11,7 @@ from mc import mc_control_epsilon_greedy
 from benchmark import run_dp_mc_benchmark, make_value_board, make_reward_prog
 from td import sarsa_prediction
 from td import sarsa_control_epsilon_greedy
+from plots import mc_plots
 
 # Define the 4 possible moves for agent
 class Actions(Enum):
@@ -406,6 +407,12 @@ if __name__ == "__main__":
             num_runs=num_compare_runs,
             size=4,
             max_steps=50)
+
+        plots(
+            env=dp_env.unwrapped,
+            mc_policy_fn=greedy_policy,
+            n_iterations=1000,
+        )
         
     # Normal mode with GUI :)
     else:

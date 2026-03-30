@@ -94,3 +94,58 @@ def sarsa_control_epsilon_greedy(env, num_episodes, alpha=0.1, epsilon=0.1, disc
         return int(np.argmax(Q[state_key]))
         
     return Q, greedy_policy
+
+
+from collections import defaultdict
+# automatically creates a default value for missing keys, so the code can use new states without manual initialization and checking!
+import numpy as np
+
+
+def q_learning_td_control(env, num_episodes, gamma, epsilon, alpha=0.1):
+    """
+    :param env: gridworld environment
+    :param num_episodes: number of episodes
+    :param gamma: discount factor (dictates how important future decisions are)
+    :param epsilon: parameter epsilon greedy policy (behavior policy)
+    :param alpha: step size (per Q value update)
+    :return: optimal state-action (Q) policy.
+    """
+
+    def epsilon_greedy_action(q, state, e, env_):
+        """
+
+        :param q: Q_values
+        :param state: current state
+        :param e: epsilon value (usually small)
+        :param env_: current environment
+        :return: either return a random sample action or an action taking the greedy action.
+        """
+        if np.random.rand() < e:
+            return env.action_space.sample()
+
+        else:
+            return np.argmax(q[state, :])
+
+    Q = np.zeros((env.obervation_space.n, env.action_space.n))
+
+    for episode in range(num_episodes):
+        S, _ = env.reset()
+
+        while not done:
+            action = epsilon_greedy_action(Q, S, epsilon, env)
+            next_state, reward, terminated, truncated, _ = env.step(action)
+            done = terminated or truncated
+
+            #Q learning equation:
+            Q[S, action] = Q[S, action] + alpha * (reward + gamma * (np.max(Q[next_state, :]) - Q[S, action]))
+            S = next_state
+
+    def greedy_policy(state):
+        """
+
+        :param state: current state
+        :return: greedy policy action based on learned Q_values
+        """
+        return np.argmax(Q[state, :])
+
+    return Q, greedy_policy
