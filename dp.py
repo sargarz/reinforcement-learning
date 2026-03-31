@@ -1,11 +1,23 @@
 import numpy as np
 
+
+def _q_values_from_v(env, state, V, discount):
+    """Compute Q(s, a) from V for all actions in a given state."""
+    n_actions = env.action_space.n
+    q_values = np.zeros(n_actions)
+    for a in range(n_actions):
+        for prob, next_state, reward, terminated in env.P[state][a]:
+            v_next = 0 if terminated else V[next_state]
+            q_values[a] += prob * (reward + discount * v_next)
+    return q_values
+
 def bellman_expectation(env, state, V, policy_probs, discount):
     """
     Makes one-step lookahead and applies the bellman expectation equation, WG2
     """
-    value = 0
-    for action in range(env.action_space.n):
+    value = 0.0
+    n_actions = env.action_space.n
+    for action in range(n_actions):
         prob_action = policy_probs[action]
         if prob_action > 0:
             for prob, next_state, reward, terminated in env.P[state][action]:
@@ -18,10 +30,11 @@ def policy_evaluation(env, policy, discount=1.0, theta=1e-5):
     """
     policy evaluation algorithm using bellmann expectation, WG2
     """
-    V = np.zeros(env.observation_space.n)
+    n_states = env.observation_space.n
+    V = np.zeros(n_states)
     while True:
-        delta = 0
-        for s in range(env.observation_space.n):
+        delta = 0.0
+        for s in range(n_states):
             v = V[s]
             new_v = bellman_expectation(env, s, V, policy[s], discount)
             V[s] = new_v
@@ -34,13 +47,11 @@ def policy_improvement(env, V, discount=1.0):
     """
     Uses the Value function V to use a greedy strategy to improve the policy, WG2
     """
-    policy = np.zeros((env.observation_space.n, env.action_space.n))
-    for s in range(env.observation_space.n):
-        q_values = np.zeros(env.action_space.n)
-        for a in range(env.action_space.n):
-            for prob, next_state, reward, terminated in env.P[s][a]:
-                v_next = 0 if terminated else V[next_state]
-                q_values[a] += prob * (reward + discount * v_next)
+    n_states = env.observation_space.n
+    n_actions = env.action_space.n
+    policy = np.zeros((n_states, n_actions))
+    for s in range(n_states):
+        q_values = _q_values_from_v(env, s, V, discount)
         best_action = np.argmax(q_values)
         policy[s, best_action] = 1.0
     return policy
@@ -50,7 +61,9 @@ def policy_iteration(env, discount=1.0, theta=1e-5):
     Full Policy Iteration algorithm, WG2
     """
     # start with a policy that picks all actions equally
-    policy = np.ones((env.observation_space.n, env.action_space.n)) / env.action_space.n
+    n_states = env.observation_space.n
+    n_actions = env.action_space.n
+    policy = np.ones((n_states, n_actions)) / n_actions
     while True:
         # evaluate the current policy
         V = policy_evaluation(env, policy, discount, theta)
@@ -67,18 +80,16 @@ def value_iteration(env, discount=0.99, theta=1e-5):
     Value Iteration algorithm, WG2.
     Directly computes the optimal value function and extracts the policy.
     """
-    V = np.zeros(env.observation_space.n)
+    n_states = env.observation_space.n
+    n_actions = env.action_space.n
+    V = np.zeros(n_states)
 
     # find the optimal value function
     while True:
-        delta = 0
-        for s in range(env.observation_space.n):
+        delta = 0.0
+        for s in range(n_states):
             v = V[s]
-            q_values = np.zeros(env.action_space.n)
-            for a in range(env.action_space.n):
-                for prob, next_state, reward, terminated in env.P[s][a]:
-                    v_next = 0 if terminated else V[next_state]
-                    q_values[a] += prob * (reward + discount * v_next)
+            q_values = _q_values_from_v(env, s, V, discount)
             # bellman optimality equation: take the max over actions
             new_v = np.max(q_values)
             V[s] = new_v
@@ -87,13 +98,9 @@ def value_iteration(env, discount=0.99, theta=1e-5):
             break
 
     # extract the deterministic policy from the optimal V
-    policy = np.zeros((env.observation_space.n, env.action_space.n))
-    for s in range(env.observation_space.n):
-        q_values = np.zeros(env.action_space.n)
-        for a in range(env.action_space.n):
-            for prob, next_state, reward, terminated in env.P[s][a]:
-                v_next = 0 if terminated else V[next_state]
-                q_values[a] += prob * (reward + discount * v_next)
+    policy = np.zeros((n_states, n_actions))
+    for s in range(n_states):
+        q_values = _q_values_from_v(env, s, V, discount)
         best_action = np.argmax(q_values)
         policy[s, best_action] = 1.0
     return policy, V

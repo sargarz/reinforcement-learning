@@ -42,7 +42,6 @@ It calculates Q-values for every action in every state and picks the argmax. $\n
 Output: Returns a deterministic policy matrix (one-hot encoded) where policy[s, best_action] = 1.0.
 
 ### Still to do in `dp.py`
-* Value Iteration
 * Experimenting and plotting
 
 ### changes made
@@ -87,12 +86,12 @@ How it works:
 Benchmarking logic is moved to `benchmark.py` via `run_dp_mc_benchmark(...)`.
 
 In `gridworld.py`:
-* `benchmark = True` runs repeated DP vs MC comparisons (average reward, steps, success rate)
-* `benchmark = False` runs one normal visual simulation
-* `control_policy = "mc"` or `"dp"` selects which learned policy controls the cat in visual mode
+* Benchmark mode has been removed from the main execution path.
+* The script now runs a single visual simulation by default.
+* `control_policy = "mc"`, `"dp"`, or `"sarsa"` selects which learned policy controls the cat.
 
 ### Still to do in `dp.py`
-* Experimenting and plotting!
+* Additional parameter sweeps and plotting refinements.
 
 ## WG4
 
@@ -103,4 +102,18 @@ In `gridworld.py`:
 * updated the `__main__` block in `gridworld.py` to allow instant toggling between DP, **MC**, and SARSA for visual testing.
 
 ---
-**TO DO:** Implementing Q-Learning to finalize Workgroup 4 and plotting+parameters.
+**TO DO:** Integrate and benchmark Q-learning results in the notebook report section.
+
+## WG5
+### Comparison and discussion (MC vs TD vs Random, DP as reference)
+
+
+## Big TODO
+* Report: Write **Abstract**
+* Dynamic Programming section: include explanation + plots/policy outputs + brief interpretation.
+* Monte Carlo section: include explanation of chosen MC variant + hyperparameters + plots/results.
+* Temporal Difference section: include **SARSA and Q-learning** explanations, hyperparameters, and results.
+* Comparison and Discussion section: compare **MC vs TD** with plots and discussion of strengths/limitations.
+* Conclusion section: add final conclusions from results.
+* Check everything
+* Remove benchmark.py when finished!

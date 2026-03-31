@@ -1,4 +1,5 @@
 import numpy as np
+# automatically creates a default value for missing keys, so the code can use new states without manual initialization and checking!
 from collections import defaultdict
 from mc import _state_key 
 
@@ -95,57 +96,72 @@ def sarsa_control_epsilon_greedy(env, num_episodes, alpha=0.1, epsilon=0.1, disc
         
     return Q, greedy_policy
 
-
-from collections import defaultdict
-# automatically creates a default value for missing keys, so the code can use new states without manual initialization and checking!
-import numpy as np
-
-
-def q_learning_td_control(env, num_episodes, gamma, epsilon, alpha=0.1):
+def q_learning_td_control(
+    env,
+    num_episodes,
+    gamma,
+    epsilon,
+    alpha=0.1,
+    max_steps=100,
+    epsilon_decay=None,
+    min_epsilon=0.01,
+    seed=None,
+):
     """
-    :param env: gridworld environment
-    :param num_episodes: number of episodes
-    :param gamma: discount factor (dictates how important future decisions are)
-    :param epsilon: parameter epsilon greedy policy (behavior policy)
-    :param alpha: step size (per Q value update)
-    :return: optimal state-action (Q) policy.
+    Off-policy Q-learning control (TD(0)).
+
+    Args:
+        env: Environment with reset/step and discrete action space.
+        num_episodes: Number of episodes.
+        gamma: Discount factor.
+        epsilon: Initial epsilon for behavior policy.
+        alpha: Learning rate.
+        max_steps: Max steps per episode.
+        epsilon_decay: Optional multiplicative epsilon decay per episode.
+        min_epsilon: Minimum epsilon when decay is enabled.
+        seed: RNG seed.
+
+    Returns:
+        Q: defaultdict mapping state -> action-value array.
+        greedy_policy: callable(state) -> greedy action under Q.
     """
+    n_actions = env.action_space.n
+    rng = np.random.default_rng(seed)
+    Q = defaultdict(lambda: np.zeros(n_actions))
+    state_to_key = _state_key
 
-    def epsilon_greedy_action(q, state, e, env_):
-        """
+    current_epsilon = float(epsilon)
 
-        :param q: Q_values
-        :param state: current state
-        :param e: epsilon value (usually small)
-        :param env_: current environment
-        :return: either return a random sample action or an action taking the greedy action.
-        """
-        if np.random.rand() < e:
-            return env.action_space.sample()
+    def choose_action(state_key, e):
+        if rng.random() < e:
+            return int(rng.integers(n_actions))
+        return int(np.argmax(Q[state_key]))
 
-        else:
-            return np.argmax(q[state, :])
+    for _ in range(num_episodes):
+        state, _ = env.reset()
+        state_key = state_to_key(state)
 
-    Q = np.zeros((env.obervation_space.n, env.action_space.n))
-
-    for episode in range(num_episodes):
-        S, _ = env.reset()
-
-        while not done:
-            action = epsilon_greedy_action(Q, S, epsilon, env)
+        for _ in range(max_steps):
+            action = choose_action(state_key, current_epsilon)
             next_state, reward, terminated, truncated, _ = env.step(action)
+            next_state_key = state_to_key(next_state)
             done = terminated or truncated
 
-            #Q learning equation:
-            Q[S, action] = Q[S, action] + alpha * (reward + gamma * (np.max(Q[next_state, :]) - Q[S, action]))
-            S = next_state
+            next_q_max = 0.0 if terminated else float(np.max(Q[next_state_key]))
+            td_target = reward + gamma * next_q_max
+            td_error = td_target - Q[state_key][action]
+            Q[state_key][action] += alpha * td_error
+
+            if done:
+                break
+
+            state_key = next_state_key
+
+        if epsilon_decay is not None:
+            current_epsilon = max(min_epsilon, current_epsilon * epsilon_decay)
 
     def greedy_policy(state):
-        """
-
-        :param state: current state
-        :return: greedy policy action based on learned Q_values
-        """
-        return np.argmax(Q[state, :])
+        state_key = state_to_key(state)
+        return int(np.argmax(Q[state_key]))
 
     return Q, greedy_policy

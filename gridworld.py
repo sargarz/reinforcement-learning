@@ -6,12 +6,9 @@ from gymnasium import spaces
 import pygame
 import numpy as np
 from gymnasium.envs.registration import register
-from dp import policy_evaluation, policy_improvement, bellman_expectation, value_iteration
+from dp import value_iteration
 from mc import mc_control_epsilon_greedy
-from benchmark import run_dp_mc_benchmark, make_value_board, make_reward_prog
-from td import sarsa_prediction
 from td import sarsa_control_epsilon_greedy
-from plots import mc_plots
 
 # Define the 4 possible moves for agent
 class Actions(Enum):
@@ -37,6 +34,7 @@ class GridWorldEnv(gym.Env):
             np.array([0, 3]), np.array([1, 3]), np.array([2, 3]), np.array([3, 3]), 
             np.array([3, 2]), np.array([3, 1]), np.array([3, 0])
         ]
+        self.mouse_path_tuples = {tuple(p) for p in self.mouse_path}
         
         self.cheese_location = self.mouse_path[-1] # The mouse is heading for the cheese
         
@@ -106,10 +104,9 @@ class GridWorldEnv(gym.Env):
             ((1, 1), (1, 2)), 
             ((2, 2), (2, 3))  
         ]
-        # Add walls to a set so we can check them quickly during movement
-        for w in predefined_walls:
-            self.walls.add((w[0], w[1]))
-            self.walls.add((w[1], w[0]))
+        # Add both directions so movement checks are symmetric.
+        self.walls.update((a, b) for a, b in predefined_walls)
+        self.walls.update((b, a) for a, b in predefined_walls)
 
     def _build_P(self):
         # This creates the big dictionary needed for WG2
@@ -168,11 +165,11 @@ class GridWorldEnv(gym.Env):
     def _is_valid_move(self, current_pos, direction):
         # Helper to make sure the cat/mouse doesn't walk through walls or off the grid
         target_pos = current_pos + direction
-        if not (0 <= target_pos[0] < self.size and 0 <= target_pos[1] < self.size):
-            return False
-        if (tuple(current_pos), tuple(target_pos)) in self.walls:
-            return False
-        return True
+        return (
+            0 <= target_pos[0] < self.size
+            and 0 <= target_pos[1] < self.size
+            and (tuple(current_pos), tuple(target_pos)) not in self.walls
+        )
 
     def reset(self, seed=None, options=None):
         # Reset everything to start a new episode
@@ -187,14 +184,10 @@ class GridWorldEnv(gym.Env):
         # Randomize cat starting position (exploring starts for monte carlo)
         while True:
             self._cat_location = self.np_random.integers(0, self.size, size=2, dtype=int)
-            
-            # 1. Check if it spawned on the path
-            spawned_on_path = any(np.array_equal(self._cat_location, path_step) for path_step in self.mouse_path)
-            
-            # 2. Check the distance from the mouse's starting spot
+
+            spawned_on_path = tuple(self._cat_location) in self.mouse_path_tuples
             dist = np.linalg.norm(self._cat_location - self._mouse_location, ord=1)
-            
-            # Only break the loop if it's NOT on the path AND is at least 3 blocks away
+
             if not spawned_on_path and dist >= 3:
                 break
 
@@ -232,9 +225,7 @@ class GridWorldEnv(gym.Env):
         reward = 1.0 if terminated else -0.01  
         
         # 3. Stop if we've hit the max step limit (Truncation)
-        truncated = False
-        if self.current_step >= self.max_steps:
-            truncated = True
+        truncated = self.current_step >= self.max_steps
 
         observation = self._get_obs()
         info = self._get_info()
@@ -359,14 +350,8 @@ register(
 )
 
 if __name__ == "__main__":
-    # Set benchmark_mode to True or False!
-    benchmark_mode = False
-    # Number of episodes to compare DP and MC policies in benchmark mode
-    num_compare_runs = 1000
-
-    # Choose between MC, DP, or SARSA control
-    control_policy = "dp"  # mc, dp, or sarsa
-
+    # Toggle between 'mc', 'dp', or 'sarsa' control
+    control_policy = "sarsa"
     # Train with MC and SARSA control on a non-rendered env for speed.
     train_env = gym.make('CatAndMouse-v0', render_mode=None, size=4, max_steps=50)
     
@@ -396,58 +381,29 @@ if __name__ == "__main__":
 
     # Build a DP policy from the known model for comparison/use.
     dp_env = gym.make('CatAndMouse-v0', render_mode=None, size=4, max_steps=50)
-    dp_policy, _ = value_iteration(dp_env.unwrapped, discount=0.99)
+    dp_policy, dp_values = value_iteration(dp_env.unwrapped, discount=0.99)
     dp_env.close()
 
-    if benchmark_mode == True:
-        run_dp_mc_benchmark(
-            env_id='CatAndMouse-v0',
-            dp_policy=dp_policy,
-            mc_policy_fn=greedy_policy,
-            num_runs=num_compare_runs,
-            size=4,
-            max_steps=50)
+    # Visual test run using either MC, DP, or SARSA action selection.
+    env = gym.make('CatAndMouse-v0', render_mode="human", size=4, max_steps=50)
+    obs, info = env.reset()
+    done = False
+    policy_to_action = {
+        "mc": lambda o: greedy_policy(o),
+        "dp": lambda o: int(np.argmax(dp_policy[o])),
+        "sarsa": lambda o: sarsa_greedy_policy(o),
+    }
+    while not done:
+        action = policy_to_action.get(control_policy, policy_to_action["sarsa"])(obs)
 
-        plots(
-            env=dp_env.unwrapped,
-            mc_policy_fn=greedy_policy,
-            n_iterations=1000,
-        )
-        
-    # Normal mode with GUI :)
-    else:
-        # Visual test run using either MC, DP, or SARSA action selection.
-        env = gym.make('CatAndMouse-v0', render_mode="human", size=4, max_steps=50)
-        obs, info = env.reset()
-        for i in range(0, 6):
-            print(make_value_board(dp_policy, i))
+        obs, reward, terminated, truncated, info = env.step(action)
+        if terminated:
+            print(f"The Cat caught the Mouse in {info['steps']} steps and {info['elapsed_seconds']:.2f} seconds!")
+            done = True
+        elif truncated:
+            print(f"Time's up! The Mouse escaped after {info['steps']} steps and {info['elapsed_seconds']:.2f} seconds!")
+            done = True
 
-        reward_dp_sum, reward_dp = make_reward_prog(dp_policy, env_id='CatAndMouse-v0', seeds=[42,42,44,45])
+        pygame.time.wait(100)
 
-        for i in range(4):
-            print(f"Now checking seed #{i+1}")
-            print(f"Sum Reward: {reward_dp_sum[i]}\nReward per: {reward_dp[i]}")
-        done = False
-        while not done:
-            mc_action = greedy_policy(obs)
-            dp_action = int(np.argmax(dp_policy[obs]))
-            sarsa_action = sarsa_greedy_policy(obs)
-
-            if control_policy == "mc":
-                action = mc_action
-            elif control_policy == "dp":
-                action = dp_action
-            else:
-                action = sarsa_action
-
-            obs, reward, terminated, truncated, info = env.step(action)
-            if terminated:
-                print(f"The Cat caught the Mouse in {info['steps']} steps and {info['elapsed_seconds']:.2f} seconds!")
-                done = True
-            elif truncated:
-                print(f"Time's up! The Mouse escaped after {info['steps']} steps and {info['elapsed_seconds']:.2f} seconds!")
-                done = True
-                
-            pygame.time.wait(100) 
-
-        env.close()
+    env.close()

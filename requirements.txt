@@ -3,3 +3,6 @@ gymnasium
 pygame
 matplotlib
 seaborn
+setuptools==80.0.0 #So you don't get this irritating UserWarning: pkg_resources is deprecated as an API.
+jupyter
+ipykernel
