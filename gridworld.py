@@ -65,6 +65,7 @@ class GridWorldEnv(gym.Env):
             "cat": Path("sprites/cat.png"),
             "mouse": Path("sprites/mouse.png"),
             "cheese": Path("sprites/cheese.png"),
+            "floor": Path("sprites/floor.png"),
         }
 
     def _ensure_sprites_loaded(self):
@@ -254,7 +255,21 @@ class GridWorldEnv(gym.Env):
         self._ensure_sprites_loaded()
 
         canvas = pygame.Surface((self.window_size, self.window_size))
-        canvas.fill((255, 255, 255))
+        
+        # --- NEW BACKGROUND LOGIC ---
+        # Look for the floor sprite in our loaded surfaces
+        floor_img = self.sprite_surfaces.get("floor")
+        if floor_img is not None:
+            # Scale the floor to cover the entire 512x512 canvas
+            if "floor_full" not in self._scaled_sprites:
+                self._scaled_sprites["floor_full"] = pygame.transform.smoothscale(
+                    floor_img, (self.window_size, self.window_size)
+                )
+            canvas.blit(self._scaled_sprites["floor_full"], (0, 0))
+        else:
+            # Fallback if floor.png is missing
+            canvas.fill((255, 255, 255))
+            
         pix_square_size = self.window_size / self.size
         tile_size = int(pix_square_size)
 
