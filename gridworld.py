@@ -21,13 +21,18 @@ class GridWorldEnv(gym.Env):
     # Setup for the Pygame window and frame rate
     metadata = {"render_modes": ["human", "rgb_array"], "render_fps": 4}
 
-    def __init__(self, render_mode=None, size=4, max_steps=50):
+    def __init__(self, render_mode=None, size=4, max_steps=50, use_apple_background=True):
         self.size = size  
         self.window_size = 512 
         self.max_steps = max_steps
         self.sprite_surfaces = {}
         self._scaled_sprites = {}
         self._sprite_tile_size = None
+
+        # Option to use apple as background
+        self.use_apple_background = use_apple_background
+        self.apple_background_path = Path("sprites/apple.png")
+        self.apple_background_surface = None
 
         # The mouse's hardcoded path from bottom-left to top-right
         self.mouse_path = [
@@ -68,7 +73,7 @@ class GridWorldEnv(gym.Env):
         }
 
     def _ensure_sprites_loaded(self):
-        if self.sprite_surfaces:
+        if self.sprite_surfaces and (not self.use_apple_background or self.apple_background_surface is not None):
             return
 
         base_dir = Path(__file__).resolve().parent
@@ -79,6 +84,14 @@ class GridWorldEnv(gym.Env):
             if not sprite_path.is_file():
                 continue
             self.sprite_surfaces[name] = pygame.image.load(str(sprite_path))
+
+        # Load apple background if needed
+        if self.use_apple_background and self.apple_background_surface is None:
+            apple_path = self.apple_background_path
+            if not apple_path.is_absolute():
+                apple_path = (base_dir / apple_path).resolve()
+            if apple_path.is_file():
+                self.apple_background_surface = pygame.image.load(str(apple_path)).convert()
 
     def _get_scaled_sprite(self, sprite_name, tile_size):
         if sprite_name not in self.sprite_surfaces:
@@ -111,19 +124,21 @@ class GridWorldEnv(gym.Env):
     def _build_P(self):
         # This creates the big dictionary needed for WG2
         # It tells the agent: "If I'm in state S and do action A, where do I go and what's the reward?"
-        self.P = {s: {a: [] for a in range(self.action_space.n)} for s in range(self.observation_space.n)}
-        for state in range(self.observation_space.n):
+        n_actions = getattr(self.action_space, 'n', 4)
+        n_states = getattr(self.observation_space, 'n', self.size**2 * len(self.mouse_path))
+        self.P = {s: {a: [] for a in range(n_actions)} for s in range(n_states)}
+        for state in range(n_states):
             mouse_idx = state % len(self.mouse_path)
             cat_1d = state // len(self.mouse_path)
             cat_loc = np.array([cat_1d // self.size, cat_1d % self.size])
             
             # If cat already caught the mouse, this state is done
             if np.array_equal(cat_loc, self.mouse_path[mouse_idx]):
-                for a in range(self.action_space.n):
+                for a in range(n_actions):
                     self.P[state][a] = [(1.0, state, 0.0, True)]
                 continue
-                
-            for a in range(self.action_space.n):
+
+            for a in range(n_actions):
                 direction = self._action_to_direction[a]
                 # Check if the move is legal (no walls or grid edges)
                 if self._is_valid_move(cat_loc, direction):
@@ -173,8 +188,8 @@ class GridWorldEnv(gym.Env):
 
     def reset(self, seed=None, options=None):
         # Reset everything to start a new episode
-        super().reset(seed=seed)
-        
+        super().reset(seed=seed, options=options)
+
         self.current_step = 0 # Reset time counter
         self.episode_start_time = time.perf_counter()
 
@@ -254,7 +269,12 @@ class GridWorldEnv(gym.Env):
         self._ensure_sprites_loaded()
 
         canvas = pygame.Surface((self.window_size, self.window_size))
-        canvas.fill((255, 255, 255))
+        if self.use_apple_background and self.apple_background_surface is not None:
+            # Scale apple image to fit window
+            apple_bg = pygame.transform.smoothscale(self.apple_background_surface, (self.window_size, self.window_size))
+            canvas.blit(apple_bg, (0, 0))
+        else:
+            canvas.fill((255, 255, 255))
         pix_square_size = self.window_size / self.size
         tile_size = int(pix_square_size)
 
@@ -285,13 +305,14 @@ class GridWorldEnv(gym.Env):
                 (int(self._mouse_location[0] * pix_square_size), int(self._mouse_location[1] * pix_square_size)),
             )
         else:
+            mouse_rect = pygame.Rect(
+                tuple((pix_square_size * (self._mouse_location + 0.4)).tolist()),
+                (pix_square_size * 0.2, pix_square_size * 0.2),
+            )
             pygame.draw.rect(
                 canvas,
                 (128, 128, 128),
-                pygame.Rect(
-                    pix_square_size * (self._mouse_location + 0.4),
-                    (pix_square_size * 0.2, pix_square_size * 0.2),
-                ),
+                mouse_rect,
             )
         
         # Draw the cat (orange circle)
@@ -302,10 +323,11 @@ class GridWorldEnv(gym.Env):
                 (int(self._cat_location[0] * pix_square_size), int(self._cat_location[1] * pix_square_size)),
             )
         else:
+            cat_center = tuple(((self._cat_location + 0.5) * pix_square_size).tolist())
             pygame.draw.circle(
                 canvas,
                 (255, 165, 0),
-                (self._cat_location + 0.5) * pix_square_size,
+                cat_center,
                 pix_square_size / 3,
             )
 
@@ -330,6 +352,12 @@ class GridWorldEnv(gym.Env):
                     pygame.draw.line(canvas, (255, 0, 0), (x_start, y_pix), (x_end, y_pix), width=8)
 
         if self.render_mode == "human":
+            if self.window is None:
+                pygame.init()
+                pygame.display.init()
+                self.window = pygame.display.set_mode((self.window_size, self.window_size))
+            if self.clock is None:
+                self.clock = pygame.time.Clock()
             self.window.blit(canvas, canvas.get_rect())
             pygame.event.pump()
             pygame.display.update()
@@ -355,7 +383,7 @@ if __name__ == "__main__":
     # Train with MC and SARSA control on a non-rendered env for speed.
     train_env = gym.make('CatAndMouse-v0', render_mode=None, size=4, max_steps=50)
     
-    Q_mc, greedy_policy = mc_control_epsilon_greedy(
+    Q_mc, greedy_policy, mc_cum_rewards, mc_values_per_ep = mc_control_epsilon_greedy(
         train_env,
         num_episodes=5000,
         epsilon=0.2,
@@ -365,8 +393,8 @@ if __name__ == "__main__":
         max_steps=50,
         seed=0,
     )
-    
-    Q_sarsa, sarsa_greedy_policy = sarsa_control_epsilon_greedy(
+
+    Q_sarsa, sarsa_greedy_policy, sarsa_cum_rewards, sarsa_values_per_ep = sarsa_control_epsilon_greedy(
         train_env,
         num_episodes=5000,
         alpha=0.1,
