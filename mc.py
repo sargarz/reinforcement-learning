@@ -84,9 +84,12 @@ def mc_control_epsilon_greedy(env,num_episodes,epsilon=0.1,discount_factor=1.0,m
     The behavior policy is epsilon-greedy with respect to Q.
 
     Returns:
-        A tuple: (Q, greedy_policy)
+        A tuple: (Q, greedy_policy, cumulative_rewards, values_per_ep)
         Q: defaultdict mapping state -> action-value array.
         greedy_policy: callable(state) -> greedy action under Q.
+        cumulative_rewards: list of cumulative reward for each episode
+        values_per_ep: list of dictionaries containing the value for each episode
+
     """
     n_actions = env.action_space.n
     rng = np.random.default_rng(seed)
@@ -97,6 +100,8 @@ def mc_control_epsilon_greedy(env,num_episodes,epsilon=0.1,discount_factor=1.0,m
     state_to_key = _state_key
     choose_action = _epsilon_greedy_action
     gamma = discount_factor
+    cumulative_rewards = []
+    values_per_ep = []
 
     current_epsilon = float(epsilon)
 
@@ -113,11 +118,12 @@ def mc_control_epsilon_greedy(env,num_episodes,epsilon=0.1,discount_factor=1.0,m
             state = next_state
             if done:
                 break
-
+        total_reward = 0.0
         G = 0.0
         visited_state_actions = set()
         for t in range(len(episode) - 1, -1, -1):
             state_key, action, reward = episode[t]
+            total_reward += reward
             G = gamma * G + reward
             if (state_key, action) in visited_state_actions:
                 continue
@@ -130,6 +136,8 @@ def mc_control_epsilon_greedy(env,num_episodes,epsilon=0.1,discount_factor=1.0,m
             # Mean update to avoid separate sum/count dictionaries.
             values_for_state[action] += (G - values_for_state[action]) / count
 
+        cumulative_rewards.append(total_reward)
+        values_per_ep.append(Q.copy())
         if epsilon_decay is not None:
             current_epsilon = max(min_epsilon, current_epsilon * epsilon_decay)
 
@@ -137,4 +145,4 @@ def mc_control_epsilon_greedy(env,num_episodes,epsilon=0.1,discount_factor=1.0,m
         state_key = _state_key(state)
         return int(np.argmax(Q[state_key]))
 
-    return Q, greedy_policy
+    return Q, greedy_policy, cumulative_rewards, values_per_ep

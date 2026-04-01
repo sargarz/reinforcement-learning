@@ -54,6 +54,8 @@ def sarsa_control_epsilon_greedy(env, num_episodes, alpha=0.1, epsilon=0.1, disc
     rng = np.random.default_rng(seed)
     Q = defaultdict(lambda: np.zeros(n_actions))
     state_to_key = _state_key
+    cumulative_rewards = []
+    values_per_ep = []
     
     current_epsilon = float(epsilon)
     
@@ -66,7 +68,8 @@ def sarsa_control_epsilon_greedy(env, num_episodes, alpha=0.1, epsilon=0.1, disc
         state, _ = env.reset()
         state_key = state_to_key(state)
         action = choose_action(state_key)
-        
+        total_reward = 0.0
+
         for _ in range(max_steps):
             next_state, reward, terminated, truncated, _ = env.step(action)
             next_state_key = state_to_key(next_state)
@@ -79,13 +82,16 @@ def sarsa_control_epsilon_greedy(env, num_episodes, alpha=0.1, epsilon=0.1, disc
             td_target = reward + discount_factor * next_q
             td_error = td_target - Q[state_key][action]
             Q[state_key][action] += alpha * td_error
-            
+            total_reward += reward
+
             if done:
                 break
                 
             state_key = next_state_key
             action = next_action
-            
+
+        cumulative_rewards.append(total_reward)
+        values_per_ep.append(Q.copy())
         # Bonus points: epsilon decay?
         if epsilon_decay is not None:
             current_epsilon = max(min_epsilon, current_epsilon * epsilon_decay)
@@ -94,7 +100,7 @@ def sarsa_control_epsilon_greedy(env, num_episodes, alpha=0.1, epsilon=0.1, disc
         state_key = _state_key(state)
         return int(np.argmax(Q[state_key]))
         
-    return Q, greedy_policy
+    return Q, greedy_policy, cumulative_rewards, values_per_ep
 
 def q_learning_td_control(
     env,
@@ -129,6 +135,8 @@ def q_learning_td_control(
     rng = np.random.default_rng(seed)
     Q = defaultdict(lambda: np.zeros(n_actions))
     state_to_key = _state_key
+    cumulative_rewards = []
+    values_per_ep = []
 
     current_epsilon = float(epsilon)
 
@@ -140,6 +148,7 @@ def q_learning_td_control(
     for _ in range(num_episodes):
         state, _ = env.reset()
         state_key = state_to_key(state)
+        total_reward = 0.0
 
         for _ in range(max_steps):
             action = choose_action(state_key, current_epsilon)
@@ -151,12 +160,14 @@ def q_learning_td_control(
             td_target = reward + gamma * next_q_max
             td_error = td_target - Q[state_key][action]
             Q[state_key][action] += alpha * td_error
-
+            total_reward += reward
             if done:
                 break
 
             state_key = next_state_key
 
+        cumulative_rewards.append(total_reward)
+        values_per_ep.append(Q.copy())
         if epsilon_decay is not None:
             current_epsilon = max(min_epsilon, current_epsilon * epsilon_decay)
 
@@ -164,4 +175,4 @@ def q_learning_td_control(
         state_key = state_to_key(state)
         return int(np.argmax(Q[state_key]))
 
-    return Q, greedy_policy
+    return Q, greedy_policy, cumulative_rewards, values_per_ep

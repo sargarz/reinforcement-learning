@@ -60,7 +60,7 @@ def run_dp_mc_benchmark(env_id, dp_policy, mc_policy_fn, num_runs=10, size=4, ma
         "dp_success_rate": dp_success_rate,
     }
 
-def make_value_board(pol, mouse_pos):
+def make_policy_board(pol, mouse_pos):
     """
     Takes a policy and an environment and makes a representation of the policy as a string
     Parameters:
@@ -88,6 +88,45 @@ def make_value_board(pol, mouse_pos):
         for j in range(4):
             pos = (i + j*4)*7+mouse_pos
             board.write(f"| {pol_rep[pos]} ")
+
+        board.write("|\n=================\n")
+
+    board_val = board.getvalue()
+    board.close()
+    return board_val
+
+def make_policy_board_alt(pol_fn, mouse_pos):
+    """
+    Takes a policy and an environment and makes a representation of the policy as a string
+    Parameters:
+        pol: a policy, which can be taken straight up because this method just represents the direction
+        mouse_pos: the position of the mouse on the screen
+    Returns:
+        str: a string representing the policy
+    """
+    board = StringIO()
+    board.write("=================\n")
+    def find_dir(fn_res):
+        if fn_res == 1:
+            return ">"
+        elif fn_res == 2:
+            return "v"
+        elif fn_res == 3:
+            return "<"
+        elif fn_res == 4:
+            return "^"
+
+
+
+
+    for i in range(4):
+        for j in range(4):
+            pos = (i + j*4)*7+mouse_pos
+            if find_dir(pol_fn(pos)) != None:
+                to_dis = find_dir(pol_fn(pos))
+            else:
+                to_dis = '*'
+            board.write(f"| {to_dis} ")
 
         board.write("|\n=================\n")
 
@@ -133,3 +172,41 @@ def make_reward_prog(pol, pol_vals, env_id, size=4, steps=50, seeds=None):
 
     return total_rewards, rewards_over_time, vals_over_time
 
+def make_reward_prog_alt(pol_fn, pol_vals, env_id, size=4, steps=50, seeds=None):
+    """
+    Find the total reward as well as the reward at each step for a policy.
+
+    Uses a list of seeds and tests the policy for each given seed
+
+    Assumes that the policy is in the form of a list of lists with the preferred policy having the highest value.
+
+    Returns:
+        total_rewards: a list of the sum reward across all steps per seed
+        reward_over_time: a list of lists of the reward at each step per seed
+    """
+    if seeds is None:
+        seeds = [42]
+    env = gym.make(env_id, render_mode=None, size=size, max_steps=steps)
+
+    total_rewards = []
+    rewards_over_time = []
+    vals_over_time = []
+    for seed in seeds:
+        reward_over_time = []
+        total_reward = 0
+        vals = []
+        obs, _ = env.reset(seed=seed) #we want to measure the same path every time to measure reward
+        while True:
+            fn = pol_fn(obs)
+            obs, reward, terminated, truncated, _ = env.step(fn)
+            reward_over_time.append(reward)
+            total_reward += reward
+            vals.append(pol_vals[obs][fn])
+            if terminated or truncated:
+                break
+
+        total_rewards.append(total_reward)
+        rewards_over_time.append(reward_over_time)
+        vals_over_time.append(vals)
+
+    return total_rewards, rewards_over_time, vals_over_time
