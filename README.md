@@ -117,3 +117,4 @@ In `gridworld.py`:
 * Conclusion section: add final conclusions from results.
 * Check everything
 * Remove benchmark.py when finished!
+* Make the rendering of the policy board look better and figure out whether it is behaving correctly

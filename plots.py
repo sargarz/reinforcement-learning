@@ -1,6 +1,5 @@
 import numpy as np
 import matplotlib.pyplot as plt
-
 """
 Hyperparameters MC:
 - num_episodes 
@@ -75,7 +74,7 @@ def mc_plots(env, mc_policy_fn, n_iterations=1000):
 
     pass
 
-def comparison_plots(value_evolution_1, cumulative_rewards_1, value_evolution_2, cumulative_rewards_2, value_evolution_3, cumulative_rewards_3, true_values):
+def comparison_plots(val_evo_1, cumulative_rewards_1, val_evo_2, cumulative_rewards_2, val_evo_3, cumulative_rewards_3, true_values):
     """
     Generates plots comparing cumulative reward and root mean squared error for 3 different algorithms (1:mc, 2:sarsa, 3: ql)
     Returns:
@@ -86,45 +85,141 @@ def comparison_plots(value_evolution_1, cumulative_rewards_1, value_evolution_2,
     rmse_list_2 = []
     rmse_list_3 = []
 
-    for i in range(len(value_evolution_1)):
+    # vals_1_last =  val_evo_1[-1]
+    # val_evo_1_filtered = []
+    # for i in val_evo_1:
+    #     i_filtered = {key:val for key, val in i.items() if max(vals_1_last[key]) != 0}
+    #     val_evo_1_filtered.append(i_filtered)
+    #
+    # vals_2_last = val_evo_2[-1]
+    # val_evo_2_filtered = []
+    # for i in val_evo_2:
+    #     i_filtered = {key:val for key, val in i.items() if max(vals_2_last[key]) != 0}
+    #     val_evo_2_filtered.append(i_filtered)
+    #
+    # vals_3_last = val_evo_3[-1]
+    # val_evo_3_filtered = []
+    # for i in val_evo_3:
+    #     i_filtered = {key:val for key, val in i.items() if max(vals_3_last[key]) != 0}
+    #     val_evo_3_filtered.append(i_filtered)
+
+    rmse_list_1_filtered = []
+    rmse_list_2_filtered = []
+    rmse_list_3_filtered = []
+
+    for i in range(len(val_evo_1)):
         rmse_ep_1 = []
         rmse_ep_2 = []
         rmse_ep_3 = []
+
+        rmse_ep_1_filtered = []
+        rmse_ep_2_filtered = []
+        rmse_ep_3_filtered = []
         for j in range(112):
-            pred_val_1 = max(value_evolution_1[i][j])
-            pred_val_2 = max(value_evolution_2[i][j])
-            pred_val_3 = max(value_evolution_3[i][j])
-            true_value = max(true_values[j])
-            rmse_1 = np.sqrt((true_value - pred_val_1) ** 2)
-            rmse_2 = np.sqrt((true_value - pred_val_2) ** 2)
-            rmse_3 = np.sqrt((true_value - pred_val_3) ** 2)
+            true_value = true_values[j]
+            pred_val_1 = max(val_evo_1[i][j])
+            if max(val_evo_1[-1][j]) > 0:
+                rmse_ep_1_filtered.append((true_value - pred_val_1) ** 2)
+
+            rmse_1 = (true_value - pred_val_1) ** 2
             rmse_ep_1.append(rmse_1)
+            pred_val_2 = max(val_evo_2[i][j])
+            if max(val_evo_2[-1][j]) != 0:
+                rmse_ep_2_filtered.append((true_value - pred_val_2) ** 2)
+            rmse_2 = (true_value - pred_val_2) ** 2
             rmse_ep_2.append(rmse_2)
+            pred_val_3 = max(val_evo_3[i][j])
+            if max(val_evo_3[-1][j]) != 0:
+                rmse_ep_3_filtered.append((true_value - pred_val_3) ** 2)
+            rmse_3 = (true_value - pred_val_3) ** 2
             rmse_ep_3.append(rmse_3)
+
         rmse_list_1.append(np.sqrt(np.sum(rmse_ep_1)))
         rmse_list_2.append(np.sqrt(np.sum(rmse_ep_2)))
         rmse_list_3.append(np.sqrt(np.sum(rmse_ep_3)))
 
-    fig, ax = plt.subplots(2, 1, figsize=[12,6])
-    fig.subplots_adjust(hspace=0.5)
+        rmse_list_1_filtered.append(np.sqrt(np.sum(rmse_ep_1_filtered)))
+        rmse_list_2_filtered.append(np.sqrt(np.sum(rmse_ep_2_filtered)))
+        rmse_list_3_filtered.append(np.sqrt(np.sum(rmse_ep_3_filtered)))
 
-    ax[0].plot(np.arange(0, len(cumulative_rewards_1), 1), cumulative_rewards_1, color='r', label='Monte Carlo', alpha=0.35 )
-    ax[0].plot(np.arange(len(cumulative_rewards_1)), cumulative_rewards_2, color='g', label='SARSA', alpha=0.35)
-    ax[0].plot(np.arange(len(cumulative_rewards_1)), cumulative_rewards_3, color='b', label='Q-Learning', alpha=0.35)
+    fig = plt.figure(layout='constrained', figsize=[10, 7])
+    subfigs = fig.subfigures(2, 1)
 
-    ax[0].legend(loc='lower right')
-    ax[0].set_xlabel("Number of episodes")
-    ax[0].set_ylabel("Cumulative Reward")
-    ax[0].set_title("Cumulative Reward per Algorithm")
+    axs_top = subfigs[0].subplots()
 
-    ax[1].plot(np.arange(len(cumulative_rewards_1)), rmse_list_1, color='r', label='Monte Carlo')
-    ax[1].plot(np.arange(len(cumulative_rewards_1)), rmse_list_2, color='g', label='SARSA')
-    ax[1].plot(np.arange(len(cumulative_rewards_1)), rmse_list_3, color='b', label='Q-Learning')
+    axs_top.plot(np.arange(0, len(cumulative_rewards_1), 1), cumulative_rewards_1, color='r', label='Monte Carlo', alpha=0.35 )
+    axs_top.plot(np.arange(len(cumulative_rewards_1)), cumulative_rewards_2, color='g', label='SARSA', alpha=0.35)
+    axs_top.plot(np.arange(len(cumulative_rewards_1)), cumulative_rewards_3, color='y', label='Q-Learning', alpha=0.35)
 
-    ax[1].legend(loc='upper right')
-    ax[1].set_xlabel("Number of episodes")
-    ax[1].set_ylabel("Root Mean Squared Error")
-    ax[1].set_title("Root Mean Squared Error per Algorithm")
+    axs_top.legend(loc='lower right')
+    axs_top.set_xlabel("Number of episodes")
+    axs_top.set_ylabel("Cumulative Reward")
 
+    axs_bottom = subfigs[1].subplots(1, 2)
+    axs_bottom[0].plot(np.arange(len(cumulative_rewards_1)), rmse_list_1, color='r', label='Monte Carlo')
+    axs_bottom[0].plot(np.arange(len(cumulative_rewards_1)), rmse_list_2, color='g', label='SARSA')
+    axs_bottom[0].plot(np.arange(len(cumulative_rewards_1)), rmse_list_3, color='y', label='Q-Learning')
+
+    axs_bottom[0].legend(loc='upper right')
+    axs_bottom[0].set_xlabel("Number of episodes")
+    axs_bottom[0].set_ylabel("Root Mean Squared Error")
+    axs_bottom[0].set_title("All, Including Untraversed States")
+
+    axs_bottom[1].plot(np.arange(500), rmse_list_1_filtered[:500], color='r', label='Monte Carlo')
+    axs_bottom[1].plot(np.arange(500), rmse_list_2_filtered[:500], color='g', label='SARSA')
+    axs_bottom[1].plot(np.arange(500), rmse_list_3_filtered[:500], color='y', label='Q-Learning')
+
+    axs_bottom[1].legend(loc='upper right')
+    axs_bottom[1].set_xlabel("Number of episodes")
+    axs_bottom[1].set_ylabel("Root Mean Squared Error")
+    axs_bottom[1].set_title("First 500, Excluding Untraversed States")
+
+    subfigs[0].suptitle("Cumulative Reward per Algorithm")
+    subfigs[1].suptitle("Root Mean Squared Error")
     plt.show()
     pass
+
+def error_traversed_states_only(val_ev_1, val_ev_2, val_ev_3, true_values):
+    """
+    Generates plots where, compared to the others, error is only tested for traversed states
+    Returns:
+        nothing, just renders some plots
+    """
+    rmse_list_1 = []
+    rmse_list_2 = []
+    rmse_list_3 = []
+
+    for i in range(len(val_ev_1)):
+        rmse_ep_1 = []
+        rmse_ep_2 = []
+        rmse_ep_3 = []
+
+        for j in range(112):
+            true_val = true_values[j]
+            if max(val_ev_1[-1][j]) > 0:
+                pred_val_1 = max(val_ev_1[i][j])
+                rmse_1 = (true_val - pred_val_1) ** 2
+                rmse_ep_1.append(rmse_1)
+            if max(val_ev_2[-1][j]) > 0:
+                pred_val_2 = max(val_ev_2[i][j])
+                rmse_2 = (true_val - pred_val_2) ** 2
+                rmse_ep_2.append(rmse_2)
+            if max(val_ev_3[-1][j]) > 0:
+                pred_val_3 = max(val_ev_3[i][j])
+                rmse_3 = (true_val - pred_val_3) ** 2
+                rmse_ep_3.append(rmse_3)
+
+        rmse_list_1.append(np.sqrt(np.sum(rmse_ep_1)))
+        rmse_list_2.append(np.sqrt(np.sum(rmse_ep_2)))
+        rmse_list_3.append(np.sqrt(np.sum(rmse_ep_3)))
+
+    fig, ax = plt.subplots(figsize=[6,8])
+
+    ax.plot(np.arange(500), rmse_list_1[:500], color='r', label='Monte Carlo')
+    ax.plot(np.arange(500), rmse_list_2[:500], color='g', label='SARSA')
+    ax.plot(np.arange(500), rmse_list_3[:500], color='y', label='Q-Learning')
+
+    ax.legend(loc='upper right')
+    ax.set_xlabel("Number of episodes")
+    ax.set_ylabel("Root Mean Squared Error")
+    ax.set_title("Root Mean Squared Error per Algorithm (Only Updated States)")
