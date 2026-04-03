@@ -31,7 +31,7 @@ class GridWorldEnv(gym.Env):
 
         # Option to use apple as background
         self.use_apple_background = use_apple_background
-        self.apple_background_path = Path("sprites/apple.png")
+        self.apple_background_path = Path("sprites/floor.png")
         self.apple_background_surface = None
 
         # The mouse's hardcoded path from bottom-left to top-right
@@ -67,9 +67,9 @@ class GridWorldEnv(gym.Env):
     def _get_sprite_paths(self):
         # Path for the sprites (cat,mouse,cheese)
         return {
-            "cat": Path("sprites/cat.png"),
-            "mouse": Path("sprites/mouse.png"),
-            "cheese": Path("sprites/cheese.png"),
+            "cat": Path("sprites/cat2.png"),
+            "mouse": Path("sprites/mouse2.png"),
+            "cheese": Path("sprites/cheese2.png"),
         }
 
     def _ensure_sprites_loaded(self):
@@ -93,21 +93,20 @@ class GridWorldEnv(gym.Env):
             if apple_path.is_file():
                 self.apple_background_surface = pygame.image.load(str(apple_path)).convert()
 
-    def _get_scaled_sprite(self, sprite_name, tile_size):
+    def _get_scaled_sprite(self, sprite_name, target_size):
         if sprite_name not in self.sprite_surfaces:
             return None
 
-        if self._sprite_tile_size != tile_size:
-            self._scaled_sprites.clear()
-            self._sprite_tile_size = tile_size
+        # Use a tuple of (name, size) as the cache key to allow mixed sprite sizes safely
+        cache_key = (sprite_name, target_size)
 
-        if sprite_name not in self._scaled_sprites:
-            self._scaled_sprites[sprite_name] = pygame.transform.smoothscale(
+        if cache_key not in self._scaled_sprites:
+            self._scaled_sprites[cache_key] = pygame.transform.smoothscale(
                 self.sprite_surfaces[sprite_name],
-                (tile_size, tile_size),
+                (target_size, target_size),
             )
 
-        return self._scaled_sprites[sprite_name]
+        return self._scaled_sprites[cache_key]
 
     def _setup_fixed_walls(self):
         # Coordinates of where we want the red walls to be
@@ -280,34 +279,44 @@ class GridWorldEnv(gym.Env):
 
         # Draw the cheese 
         if self.mouse_step_index < len(self.mouse_path) - 1:
-            cheese_sprite = self._get_scaled_sprite("cheese", tile_size)
+            small_tile_size = int(tile_size * 0.6) # Shrink to 60%
+            offset = (tile_size - small_tile_size) // 2 # Offset to center the sprite
+
+            cheese_sprite = self._get_scaled_sprite("cheese", small_tile_size)
             if cheese_sprite is not None:
                 canvas.blit(
                     cheese_sprite,
-                    (int(self.cheese_location[0] * pix_square_size), int(self.cheese_location[1] * pix_square_size)),
+                    (int(self.cheese_location[0] * pix_square_size) + offset, 
+                     int(self.cheese_location[1] * pix_square_size) + offset),
                 )
             else:
+                # Fallback: Shrink the polygon points closer to the center
                 pygame.draw.polygon(
                     canvas,
                     (255, 215, 0), 
                     [
-                        (self.cheese_location[0] * pix_square_size + pix_square_size * 0.2, self.cheese_location[1] * pix_square_size + pix_square_size * 0.8),
-                        (self.cheese_location[0] * pix_square_size + pix_square_size * 0.5, self.cheese_location[1] * pix_square_size + pix_square_size * 0.2),
-                        (self.cheese_location[0] * pix_square_size + pix_square_size * 0.8, self.cheese_location[1] * pix_square_size + pix_square_size * 0.8),
+                        (self.cheese_location[0] * pix_square_size + pix_square_size * 0.35, self.cheese_location[1] * pix_square_size + pix_square_size * 0.65),
+                        (self.cheese_location[0] * pix_square_size + pix_square_size * 0.5, self.cheese_location[1] * pix_square_size + pix_square_size * 0.35),
+                        (self.cheese_location[0] * pix_square_size + pix_square_size * 0.65, self.cheese_location[1] * pix_square_size + pix_square_size * 0.65),
                     ]
                 )
 
         # Draw the tiny mouse (gray square)
-        mouse_sprite = self._get_scaled_sprite("mouse", tile_size)
+        small_tile_size = int(tile_size * 0.6)
+        offset = (tile_size - small_tile_size) // 2
+
+        mouse_sprite = self._get_scaled_sprite("mouse", small_tile_size)
         if mouse_sprite is not None:
             canvas.blit(
                 mouse_sprite,
-                (int(self._mouse_location[0] * pix_square_size), int(self._mouse_location[1] * pix_square_size)),
+                (int(self._mouse_location[0] * pix_square_size) + offset, 
+                 int(self._mouse_location[1] * pix_square_size) + offset),
             )
         else:
+            # Fallback: Increase offset to 0.45 and shrink width/height to 0.1
             mouse_rect = pygame.Rect(
-                tuple((pix_square_size * (self._mouse_location + 0.4)).tolist()),
-                (pix_square_size * 0.2, pix_square_size * 0.2),
+                tuple((pix_square_size * (self._mouse_location + 0.45)).tolist()),
+                (pix_square_size * 0.1, pix_square_size * 0.1),
             )
             pygame.draw.rect(
                 canvas,
@@ -336,7 +345,7 @@ class GridWorldEnv(gym.Env):
             pygame.draw.line(canvas, (200, 200, 200), (0, pix_square_size * x), (self.window_size, pix_square_size * x), width=2)
             pygame.draw.line(canvas, (200, 200, 200), (pix_square_size * x, 0), (pix_square_size * x, self.window_size), width=2)
 
-        # Draw the thick red wall fences
+        # Draw the thick dark brown wall fences
         for w in self.walls:
             c1, c2 = w
             if c1 < c2: 
@@ -344,12 +353,14 @@ class GridWorldEnv(gym.Env):
                     x_pix = c2[0] * pix_square_size
                     y_start = c1[1] * pix_square_size
                     y_end = (c1[1] + 1) * pix_square_size
-                    pygame.draw.line(canvas, (255, 0, 0), (x_pix, y_start), (x_pix, y_end), width=8)
+                    # Darker brown (60, 40, 30) and thicker width=14
+                    pygame.draw.line(canvas, (60, 40, 30), (x_pix, y_start), (x_pix, y_end), width=14)
                 else: 
                     x_start = c1[0] * pix_square_size
                     x_end = (c1[0] + 1) * pix_square_size
                     y_pix = c2[1] * pix_square_size
-                    pygame.draw.line(canvas, (255, 0, 0), (x_start, y_pix), (x_end, y_pix), width=8)
+                    # Darker brown (60, 40, 30) and thicker width=14
+                    pygame.draw.line(canvas, (60, 40, 30), (x_start, y_pix), (x_end, y_pix), width=14)
 
         if self.render_mode == "human":
             if self.window is None:
