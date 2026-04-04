@@ -11,8 +11,8 @@ Hyperparameters MC:
 """
 
 
-def mc_plots(env, mc_policy_fn, n_iterations=1000):
-    """Run repeated episodes for DP and MC policies and print comparison metrics."""
+def mc_plots(env, policy_fn, title: str, n_iterations=1000):
+    """Run repeated episodes for DP, MC and TD policies and print comparison metrics."""
 
 
 
@@ -38,7 +38,7 @@ def mc_plots(env, mc_policy_fn, n_iterations=1000):
 
     #Reward, steps and location data accumulates for given number of steps.
     for _ in range(n_iterations):
-        reward, steps, success, heatmap = run_episode_with_policy(lambda obs: mc_policy_fn(obs))
+        reward, steps, success, heatmap = run_episode_with_policy(lambda obs: policy_fn(obs))
         mc_rewards.append(reward)
         mc_avg_rewards.append(float(np.mean(mc_rewards)))
         mc_steps.append(steps)
@@ -49,7 +49,6 @@ def mc_plots(env, mc_policy_fn, n_iterations=1000):
 
 
     env.close()
-
     #3 subplots are created: Average steps over number of episodes, Average reward over number of episodes and heatmap of cat's location over number of episodes.
     #First two subplots should display a form of convergence after 1000 iterations.
 
@@ -62,13 +61,13 @@ def mc_plots(env, mc_policy_fn, n_iterations=1000):
     ax2.set_xlabel("Number of episodes")
     ax2.set_ylabel("Average Reward")
 
-    im = ax3.imshow(heatmap_data, cmap="hot", interpolation="nearest")
+    im = ax3.imshow(heatmap_data, cmap="summer", interpolation="nearest")
     ax3.set_title("Cat Loc Grid")
     ax3.set_xlabel("Column")
     ax3.set_ylabel("Row")
 
     fig.colorbar(im, ax=ax3)
-
+    plt.title(title)
     plt.tight_layout()
     plt.show()
 
