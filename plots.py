@@ -85,24 +85,6 @@ def comparison_plots(val_evo_1, cumulative_rewards_1, val_evo_2, cumulative_rewa
     rmse_list_2 = []
     rmse_list_3 = []
 
-    # vals_1_last =  val_evo_1[-1]
-    # val_evo_1_filtered = []
-    # for i in val_evo_1:
-    #     i_filtered = {key:val for key, val in i.items() if max(vals_1_last[key]) != 0}
-    #     val_evo_1_filtered.append(i_filtered)
-    #
-    # vals_2_last = val_evo_2[-1]
-    # val_evo_2_filtered = []
-    # for i in val_evo_2:
-    #     i_filtered = {key:val for key, val in i.items() if max(vals_2_last[key]) != 0}
-    #     val_evo_2_filtered.append(i_filtered)
-    #
-    # vals_3_last = val_evo_3[-1]
-    # val_evo_3_filtered = []
-    # for i in val_evo_3:
-    #     i_filtered = {key:val for key, val in i.items() if max(vals_3_last[key]) != 0}
-    #     val_evo_3_filtered.append(i_filtered)
-
     rmse_list_1_filtered = []
     rmse_list_2_filtered = []
     rmse_list_3_filtered = []
@@ -118,18 +100,18 @@ def comparison_plots(val_evo_1, cumulative_rewards_1, val_evo_2, cumulative_rewa
         for j in range(112):
             true_value = true_values[j]
             pred_val_1 = max(val_evo_1[i][j])
-            if max(val_evo_1[-1][j]) > 0:
+            if max(val_evo_1[-1][j]) > 0: # for each value, it checks if it is present in the last
                 rmse_ep_1_filtered.append((true_value - pred_val_1) ** 2)
 
             rmse_1 = (true_value - pred_val_1) ** 2
             rmse_ep_1.append(rmse_1)
             pred_val_2 = max(val_evo_2[i][j])
-            if max(val_evo_2[-1][j]) != 0:
+            if max(val_evo_1[-1][j]) != 0:
                 rmse_ep_2_filtered.append((true_value - pred_val_2) ** 2)
             rmse_2 = (true_value - pred_val_2) ** 2
             rmse_ep_2.append(rmse_2)
             pred_val_3 = max(val_evo_3[i][j])
-            if max(val_evo_3[-1][j]) != 0:
+            if max(val_evo_1[-1][j]) != 0:
                 rmse_ep_3_filtered.append((true_value - pred_val_3) ** 2)
             rmse_3 = (true_value - pred_val_3) ** 2
             rmse_ep_3.append(rmse_3)
@@ -179,47 +161,3 @@ def comparison_plots(val_evo_1, cumulative_rewards_1, val_evo_2, cumulative_rewa
     plt.show()
     pass
 
-def error_traversed_states_only(val_ev_1, val_ev_2, val_ev_3, true_values):
-    """
-    Generates plots where, compared to the others, error is only tested for traversed states
-    Returns:
-        nothing, just renders some plots
-    """
-    rmse_list_1 = []
-    rmse_list_2 = []
-    rmse_list_3 = []
-
-    for i in range(len(val_ev_1)):
-        rmse_ep_1 = []
-        rmse_ep_2 = []
-        rmse_ep_3 = []
-
-        for j in range(112):
-            true_val = true_values[j]
-            if max(val_ev_1[-1][j]) > 0:
-                pred_val_1 = max(val_ev_1[i][j])
-                rmse_1 = (true_val - pred_val_1) ** 2
-                rmse_ep_1.append(rmse_1)
-            if max(val_ev_2[-1][j]) > 0:
-                pred_val_2 = max(val_ev_2[i][j])
-                rmse_2 = (true_val - pred_val_2) ** 2
-                rmse_ep_2.append(rmse_2)
-            if max(val_ev_3[-1][j]) > 0:
-                pred_val_3 = max(val_ev_3[i][j])
-                rmse_3 = (true_val - pred_val_3) ** 2
-                rmse_ep_3.append(rmse_3)
-
-        rmse_list_1.append(np.sqrt(np.sum(rmse_ep_1)))
-        rmse_list_2.append(np.sqrt(np.sum(rmse_ep_2)))
-        rmse_list_3.append(np.sqrt(np.sum(rmse_ep_3)))
-
-    fig, ax = plt.subplots(figsize=[6,8])
-
-    ax.plot(np.arange(500), rmse_list_1[:500], color='r', label='Monte Carlo')
-    ax.plot(np.arange(500), rmse_list_2[:500], color='g', label='SARSA')
-    ax.plot(np.arange(500), rmse_list_3[:500], color='y', label='Q-Learning')
-
-    ax.legend(loc='upper right')
-    ax.set_xlabel("Number of episodes")
-    ax.set_ylabel("Root Mean Squared Error")
-    ax.set_title("Root Mean Squared Error per Algorithm (Only Updated States)")
