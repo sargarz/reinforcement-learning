@@ -49,8 +49,9 @@ def mc_plots(env, policy_fn, title: str, n_iterations=1000):
 
 
     env.close()
+
     #3 subplots are created: Average steps over number of episodes, Average reward over number of episodes and heatmap of cat's location over number of episodes.
-    #First two subplots should display a form of convergence after 1000 iterations.
+    #First two subplots should display a form of convergence after 500 iterations.
 
     fig, (ax1, ax2, ax3) = plt.subplots(1, 3, sharex='col', figsize=[12,6])
     ax1.plot(np.arange(0, n_iterations, 1),mc_avg_steps)
@@ -71,7 +72,7 @@ def mc_plots(env, policy_fn, title: str, n_iterations=1000):
     plt.tight_layout()
     plt.show()
 
-    pass
+    return heatmap_data, mc_rewards, mc_steps
 
 def comparison_plots(val_evo_1, cumulative_rewards_1, val_evo_2, cumulative_rewards_2, val_evo_3, cumulative_rewards_3, true_values):
     """
