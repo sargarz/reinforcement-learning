@@ -21,18 +21,13 @@ class GridWorldEnv(gym.Env):
     # Setup for the Pygame window and frame rate
     metadata = {"render_modes": ["human", "rgb_array"], "render_fps": 4}
 
-    def __init__(self, render_mode=None, size=4, max_steps=50, use_apple_background=True):
+    def __init__(self, render_mode=None, size=4, max_steps=50):
         self.size = size  
         self.window_size = 512 
         self.max_steps = max_steps
         self.sprite_surfaces = {}
         self._scaled_sprites = {}
         self._sprite_tile_size = None
-
-        # Option to use apple as background
-        self.use_apple_background = use_apple_background
-        self.apple_background_path = Path("sprites/floor.png")
-        self.apple_background_surface = None
 
         # The mouse's hardcoded path from bottom-left to top-right
         self.mouse_path = [
@@ -61,19 +56,20 @@ class GridWorldEnv(gym.Env):
         self.clock = None
         
         self.walls = set()
-        self._setup_fixed_walls() # Put the fences in the grid
+        self._setup_fixed_walls() # Put the walls in the grid
         self._build_P() # Pre-calculate all transition probabilities for DP algorithms
 
     def _get_sprite_paths(self):
-        # Path for the sprites (cat,mouse,cheese)
+        # Path for the sprites (cat, mouse, cheese, and floor background)
         return {
             "cat": Path("sprites/cat2.png"),
             "mouse": Path("sprites/mouse2.png"),
             "cheese": Path("sprites/cheese2.png"),
+            "floor": Path("sprites/floor.png"), 
         }
 
     def _ensure_sprites_loaded(self):
-        if self.sprite_surfaces and (not self.use_apple_background or self.apple_background_surface is not None):
+        if self.sprite_surfaces:
             return
 
         base_dir = Path(__file__).resolve().parent
@@ -84,14 +80,6 @@ class GridWorldEnv(gym.Env):
             if not sprite_path.is_file():
                 continue
             self.sprite_surfaces[name] = pygame.image.load(str(sprite_path))
-
-        # Load apple background if needed
-        if self.use_apple_background and self.apple_background_surface is None:
-            apple_path = self.apple_background_path
-            if not apple_path.is_absolute():
-                apple_path = (base_dir / apple_path).resolve()
-            if apple_path.is_file():
-                self.apple_background_surface = pygame.image.load(str(apple_path)).convert()
 
     def _get_scaled_sprite(self, sprite_name, target_size):
         if sprite_name not in self.sprite_surfaces:
@@ -109,7 +97,7 @@ class GridWorldEnv(gym.Env):
         return self._scaled_sprites[cache_key]
 
     def _setup_fixed_walls(self):
-        # Coordinates of where we want the red walls to be
+        # Coordinates of where we want the walls to be
         predefined_walls = [
             ((2, 0), (3, 0)), 
             ((1, 1), (2, 1)), 
@@ -268,12 +256,19 @@ class GridWorldEnv(gym.Env):
         self._ensure_sprites_loaded()
 
         canvas = pygame.Surface((self.window_size, self.window_size))
-        if self.use_apple_background and self.apple_background_surface is not None:
-            # Scale apple image to fit window
-            apple_bg = pygame.transform.smoothscale(self.apple_background_surface, (self.window_size, self.window_size))
-            canvas.blit(apple_bg, (0, 0))
+        
+        # DRAW FLOOR BACKGROUND
+        floor_img = self.sprite_surfaces.get("floor")
+        if floor_img is not None:
+            if "floor_full" not in self._scaled_sprites:
+                self._scaled_sprites["floor_full"] = pygame.transform.smoothscale(
+                    floor_img, (self.window_size, self.window_size)
+                )
+            canvas.blit(self._scaled_sprites["floor_full"], (0, 0))
         else:
+            # Fallback if floor.png is missing
             canvas.fill((255, 255, 255))
+        
         pix_square_size = self.window_size / self.size
         tile_size = int(pix_square_size)
 
